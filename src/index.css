@@ -1,0 +1,8 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+body { @apply bg-fond text-texte; font-family: Inter, system-ui, sans-serif; color-scheme: dark; }
+@layer components {
+  .carte { @apply bg-carte rounded-2xl p-4 lg:p-6 space-y-3; }
+  .champ { @apply w-full min-h-[44px] rounded-[10px] bg-champ border border-bord px-3 focus:border-orange outline-none; }
+  .btn { @apply min-h-[44px] rounded-[10px] px-4 font-semibold bg-orange hover:bg-orange-fonce text-fond disabled:opacity-50; }
+  .btn2 { @apply min-h-[44px] rounded-[10px] px-4 border border-doux disabled:opacity-50; }
+}
