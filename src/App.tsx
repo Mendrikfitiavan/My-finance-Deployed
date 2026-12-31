@@ -275,12 +275,13 @@ function Home() {
         {TABS.map(([k, l, i]) => (
           <button key={k} onClick={() => setTab(k)} className={`nav-item ${tab === k ? "nav-on" : ""}`}><span className="nav-ic">{i}</span> {l}</button>
         ))}
-        <button className="mt-auto text-left text-mute text-sm hover:text-soft px-3" onClick={() => doSignOut()}>⏻ Déconnexion</button>
+        <button className={`nav-item mt-auto ${tab === "account" ? "nav-on" : ""}`} onClick={() => go("account")}><span className="nav-ic">👤</span> Mon compte</button>
       </aside>
       <main className="flex-1 min-w-0 w-full max-w-5xl mx-auto p-4 md:p-8 pb-28 md:pb-8 space-y-4">
         <header className="md:hidden flex justify-between items-center">
           <div className="flex items-center gap-2"><div className="logo-orb sm">Ar</div><h1 className="font-bold tracking-[0.2em]">MY <span className="text-accent">FINANCE</span></h1></div>
           <div className="text-right leading-tight"><div className="text-[10px] text-mute uppercase tracking-wider">Solde</div><div className={`font-bold text-sm ${d.sum.balance < 0 ? "text-neg" : ""}`}><Count v={d.sum.balance} /></div></div>
+          <button className={btn2} aria-label="Mon compte" onClick={() => go("account")}>👤</button>
         </header>
         {(info.offline || info.pending > 0) && (
           <div className="glass rounded-2xl px-4 py-3 text-sm flex items-center gap-3 border border-accent/40">
@@ -292,6 +293,7 @@ function Home() {
             {!info.offline && <button className={btn2} onClick={() => load()}>Synchroniser</button>}
           </div>)}
         <div key={`${tab}-${sec}`} className="page space-y-4">
+          {tab === "account" && <Account />}
           {tab === "home" && <Dashboard d={d} reload={load} go={go} quick={setQuick} />}
           {tab === "tx" && <>
             <Tabs sticky items={[["flow", "💸 Entrées / sorties"], ["subs", "🔁 Abonnements"], ["budgets", "📊 Budgets"], ["debts", "🤝 Dettes"], ["plan", "🔮 Prévisions"], ["cats", "🏷️ Catégories"]]} value={sec} onChange={setSec} />
@@ -1505,10 +1507,40 @@ function saveFile(name: string, content: string, mime: string) {
 const toCsv = (rows: (string | number | null | undefined)[][]) =>
   "\ufeff" + rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
 
-function Settings({ d }: P) {
-  const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
-  const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [busy, setBusy] = useState("");
+function Account() {
+  const [email, setEmail] = useState(""); const [next, setNext] = useState("");
+  const [cur, setCur] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
+  const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? "")); }, []);
+  // le mot de passe actuel est vérifié avant toute modification
+  const apply = async (change: () => Promise<{ error: { message: string } | null }>, ok: string) => {
+    setMsg(""); setBusy(true);
+    const check = await supabase.auth.signInWithPassword({ email, password: cur });
+    if (check.error) setMsg("Vérification impossible : contrôlez le mot de passe actuel et la connexion.");
+    else { const { error } = await change(); if (error) setMsg(error.message); else { setMsg(ok); setCur(""); setNext(""); setPw(""); setPw2(""); } }
+    setBusy(false);
+  };
+  const changeEmail = (e: FormEvent) => { e.preventDefault(); void apply(() => supabase.auth.updateUser({ email: next }, { emailRedirectTo: location.origin + location.pathname }), "Ouvrez le ou les e-mails de confirmation (ancienne et nouvelle adresse) pour valider."); };
+  const changePw = (e: FormEvent) => { e.preventDefault(); if (pw !== pw2) { setMsg("Les deux mots de passe ne correspondent pas."); return; } void apply(() => supabase.auth.updateUser({ password: pw }), "✓ Mot de passe modifié"); };
+  return (
+    <>
+      <div className={card}><h3 className="font-semibold mb-1">Mon compte</h3><p className={sub}>Connecté : <b className="text-fg">{email || "…"}</b></p></div>
+      <div className={card}><label className={sub}>Mot de passe actuel (requis pour toute modification)<input className={inp} type="password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} /></label></div>
+      {msg && <p role="status" className="text-sm text-accent">{msg}</p>}
+      <form onSubmit={changeEmail} className={`${card} space-y-3`}><h3 className="font-semibold">Adresse e-mail</h3>
+        <input className={inp} type="email" placeholder="Nouvelle adresse e-mail" required value={next} onChange={e => setNext(e.target.value)} />
+        <button className={btn} disabled={busy || !cur}>Modifier l’adresse e-mail</button></form>
+      <form onSubmit={changePw} className={`${card} space-y-3`}><h3 className="font-semibold">Mot de passe</h3>
+        <input className={inp} type="password" autoComplete="new-password" placeholder="Nouveau mot de passe (8 caractères minimum)" minLength={8} required value={pw} onChange={e => setPw(e.target.value)} />
+        <input className={inp} type="password" autoComplete="new-password" placeholder="Confirmer le nouveau mot de passe" minLength={8} required value={pw2} onChange={e => setPw2(e.target.value)} />
+        <button className={btn} disabled={busy || !cur}>Modifier le mot de passe</button></form>
+      <button className={`${btn2} w-full`} onClick={() => doSignOut()}>⏻ Se déconnecter</button>
+    </>
+  );
+}
+
+function Settings({ d }: P) {
+  const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [busy, setBusy] = useState("");
   const stamp = today();
   const run = async (k: string, fn: () => Promise<void>) => { setBusy(k); try { await fn(); pushToast("✓ Fichier téléchargé"); } catch (e) { alert((e as Error).message); } setBusy(""); };
   const effect: Record<string, number> = { income: 1, savings_withdrawal: 1, loan_received: 1, repayment_received: 1, momo_withdrawal: 1, savings_spend: 0, momo_topup: 0 };
@@ -1527,13 +1559,6 @@ function Settings({ d }: P) {
     for (const n of names) data[n] = await fetchAll(n);
     saveFile(`sauvegarde_my-finance_${stamp}.json`, JSON.stringify({ app: "MY FINANCE", version: 1, exported_at: new Date().toISOString(), data }, null, 2), "application/json");
   });
-  const changePw = async (e: FormEvent) => {
-    e.preventDefault();
-    if (pw.length < 8) { alert("Le mot de passe doit contenir au moins 8 caractères."); return; }
-    if (pw !== pw2) { alert("Les deux mots de passe ne correspondent pas."); return; }
-    const { error } = await supabase.auth.updateUser({ password: pw });
-    if (error) alert(error.message); else { setPw(""); setPw2(""); pushToast("✓ Mot de passe modifié"); }
-  };
   const row = (k: string, label: string, hint: string, fn: () => void) => (
     <div className="flex items-center gap-3 py-2 border-t border-line first:border-0">
       <div className="min-w-0 flex-1"><div>{label}</div><div className={sub}>{hint}</div></div>
@@ -1541,11 +1566,6 @@ function Settings({ d }: P) {
     </div>);
   return (
     <>
-      <div className={card}>
-        <h3 className="font-semibold mb-1">Compte</h3>
-        <p className={sub}>Connecté : <b className="text-fg">{email || "…"}</b> · Devise : Ariary (MGA)</p>
-        <button className={`${btn2} mt-3`} onClick={() => doSignOut()}>⏻ Se déconnecter</button>
-      </div>
       <div className={card}>
         <h3 className="font-semibold mb-2">Exporter mes données (Excel / CSV)</h3>
         <div className="grid grid-cols-2 gap-2 mb-2">
@@ -1567,12 +1587,6 @@ function Settings({ d }: P) {
         <p className={sub}>Un fichier JSON avec toutes vos données (transactions, projets, dettes, budgets, abonnements, prévisions). Gardez-le en lieu sûr.</p>
         <button className={`${btn} mt-3`} disabled={busy === "bk"} onClick={backup}>{busy === "bk" ? "Préparation…" : "⬇ Télécharger la sauvegarde"}</button>
       </div>
-      <form onSubmit={changePw} className={`${card} grid grid-cols-2 gap-2`}>
-        <h3 className="font-semibold col-span-2">Changer le mot de passe</h3>
-        <input className={inp} type="password" placeholder="Nouveau mot de passe (8 caractères min.)" value={pw} onChange={e => setPw(e.target.value)} required />
-        <input className={inp} type="password" placeholder="Confirmer" value={pw2} onChange={e => setPw2(e.target.value)} required />
-        <button className={`${btn} col-span-2`}>Modifier le mot de passe</button>
-      </form>
     </>
   );
 }
