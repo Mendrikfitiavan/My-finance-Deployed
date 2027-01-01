@@ -50,6 +50,8 @@ const isNetErr = (e: { code?: string; message?: string } | null) => !!e && !e.co
 const newId = () => crypto.randomUUID ? crypto.randomUUID()
   : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3) | 8).toString(16); });
 
+import { CaissePanel, PourSelect, Repartition, TxPour } from "./Caisse";
+
 async function addTx(acc: string, o: Record<string, unknown>) {
   const row = { id: newId(), account_id: acc, ...o } as QRow;
   const queue = () => { writeQ([...readQ(), row]); pushToast("📴 Enregistré hors ligne"); return true; };
@@ -185,6 +187,7 @@ function Setup({ onDone }: { onDone: () => void }) {
         <input className={inp} type="number" min="0" step="any" placeholder="Montant (Ar)" value={bal} onChange={e => setBal(e.target.value)} required />
         <input className={inp} type="date" value={date} onChange={e => setDate(e.target.value)} required />
         <button className={`${btn} w-full`}>Commencer</button>
+        <CaissePanel />
       </form>
     </div>
   );
@@ -223,7 +226,7 @@ function Home() {
     const [s, c, t, g, db, sb, bg, mm, pl, wl] = await Promise.all([
       supabase.from("v_summary").select("*").maybeSingle(),
       supabase.from("categories").select("id,name,kind,color,icon").eq("is_active", true).order("name"),
-      supabase.from("transactions").select("id,type,amount,date,description,debt_id,savings_goal_id,category_id,payment_method,comment,exclude_from_budget,momo_wallet,fee,categories(name,icon,color)")
+      supabase.from("transactions").select("id,type,amount,date,description,debt_id,savings_goal_id,category_id,payment_method,comment,exclude_from_budget,momo_wallet,fee,pour,author_id,categories(name,icon,color)")
         .order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1000),
       supabase.from("v_savings_goals").select("*").order("created_at"),
       supabase.from("v_debts").select("*").order("created_at", { ascending: false }),
@@ -404,6 +407,7 @@ function TxRow({ t, onDel, onEdit }: { t: Tx; onDel?: () => void; onEdit?: () =>
       <div className="min-w-0 flex-1">
         <div className="truncate">{t.categories?.icon ? `${t.categories.icon} ` : ""}{t.description || t.categories?.name || TYPES[t.type][0]}</div>
         <div className={sub}>{t.date} · {TYPES[t.type][0]}{t.categories ? ` · ${t.categories.name}` : ""}{t.exclude_from_budget ? " · hors budget" : ""}{t.momo_wallet ? ` · ${WALLETS[t.momo_wallet]}` : ""}{Number(t.fee) > 0 ? ` · frais ${ar(t.fee)}` : ""}</div>
+        <TxPour t={t} />
       </div>
       <div className={`font-semibold whitespace-nowrap ${s > 0 ? "text-pos" : s < 0 ? "text-neg" : "text-soft"}`}>{s > 0 ? "+" : s < 0 ? "−" : ""}{ar(t.amount)}</div>
       {onEdit && <button className="text-mute px-1" onClick={onEdit}>✏️</button>}
@@ -459,11 +463,13 @@ function Transactions({ d, reload }: P) {
     if (!confirm("Supprimer cette transaction ?")) return;
     await supabase.from("transactions").delete().eq("id", t.id); reload();
   };
-  const list = d.txs.filter(t => (!ft || t.type === ft) && (!q || `${t.description ?? ""} ${t.categories?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())));
+  const [pf, setPf] = useState("");
+  const list = d.txs.filter(t => (!pf || (t.type === "expense" && ((t as { pour?: string | null }).pour || "commun") === pf)) && (!ft || t.type === ft) && (!q || `${t.description ?? ""} ${t.categories?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())));
 
   return (
     <>
       <h2 className="text-2xl font-bold">Transactions</h2>
+      <Repartition txs={d.txs} value={pf} onChange={setPf} />
       <form onSubmit={submit} className={`${card} grid grid-cols-2 md:grid-cols-4 gap-2`}>
         <select className={`${inp} col-span-2 md:col-span-1`} value={type} onChange={e => setType(e.target.value)}>
           <option value="expense">Dépense</option>
@@ -1525,6 +1531,7 @@ function Account() {
   return (
     <>
       <div className={card}><h3 className="font-semibold mb-1">Mon compte</h3><p className={sub}>Connecté : <b className="text-fg">{email || "…"}</b></p></div>
+      <CaissePanel />
       <div className={card}><label className={sub}>Mot de passe actuel (requis pour toute modification)<input className={inp} type="password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} /></label></div>
       {msg && <p role="status" className="text-sm text-accent">{msg}</p>}
       <form onSubmit={changeEmail} className={`${card} space-y-3`}><h3 className="font-semibold">Adresse e-mail</h3>
@@ -1649,13 +1656,13 @@ function Ring({ pct, size = 76 }: { pct: number; size?: number }) {
 
 function QuickAdd({ d, reload, onClose, init }: P & { onClose: () => void; init: string }) {
   const [type, setType] = useState(init); const [amount, setAmount] = useState(""); const [date, setDate] = useState(today());
-  const [cat, setCat] = useState(""); const [desc, setDesc] = useState("");
+  const [cat, setCat] = useState(""); const [desc, setDesc] = useState(""); const [pour, setPour] = useState("");
   const list = d.cats.filter(c => c.kind === type && !d.subs.some(x => x.category_id === c.id));
   const cid = cat || list[0]?.id;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!(Number(amount) > 0)) return;
-    if (await addTx(d.sum.account_id, { type, amount: Number(amount), date, description: desc || null, category_id: cid })) { reload(); onClose(); }
+    if (await addTx(d.sum.account_id, { type, amount: Number(amount), date, description: desc || null, category_id: cid, ...(type === "expense" && pour ? { pour } : {}) })) { reload(); onClose(); }
   };
   return createPortal(
     <div className="fixed inset-0 z-50 backdrop-blur-sm bg-black/60 flex items-end md:items-center justify-center md:p-4" onClick={onClose}>
@@ -1677,6 +1684,7 @@ function QuickAdd({ d, reload, onClose, init }: P & { onClose: () => void; init:
           <input className={inp} type="date" value={date} onChange={e => setDate(e.target.value)} required />
           <input className={inp} placeholder="Description" value={desc} onChange={e => setDesc(e.target.value)} />
         </div>
+        {type === "expense" && <PourSelect value={pour} onChange={setPour} />}
         <button className={`${btn} w-full py-3`}>Enregistrer</button>
       </form>
     </div>
