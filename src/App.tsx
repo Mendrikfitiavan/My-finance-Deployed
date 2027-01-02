@@ -187,7 +187,6 @@ function Setup({ onDone }: { onDone: () => void }) {
         <input className={inp} type="number" min="0" step="any" placeholder="Montant (Ar)" value={bal} onChange={e => setBal(e.target.value)} required />
         <input className={inp} type="date" value={date} onChange={e => setDate(e.target.value)} required />
         <button className={`${btn} w-full`}>Commencer</button>
-        <CaissePanel />
       </form>
     </div>
   );

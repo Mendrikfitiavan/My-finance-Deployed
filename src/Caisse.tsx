@@ -62,31 +62,44 @@ export function Repartition({ txs, value, onChange }: { txs: T[]; value: string;
 
 export function CaissePanel() {
   const m = useMembres();
-  const [moi, setMoi] = useState(""); const [prenom, setPrenom] = useState("");
-  const [code, setCode] = useState(""); const [invite, setInvite] = useState(""); const [msg, setMsg] = useState("");
+  const [moi, setMoi] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const vide = { parent: "", prenom: "", email: "", password: "" };
+  const [f, setF] = useState(vide);
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setMoi(data.user?.id ?? "")); }, []);
-  const appel = async (fn: string, args?: Record<string, unknown>) => {
-    const { data, error } = await supabase.rpc(fn, args);
-    if (error) { setMsg(error.message); return; }
-    cache = null;
-    if (fn === "create_invite") setInvite(String(data)); else window.location.reload();
+  if (!moi) return null;
+  const parent = m.find(x => x.member_id === x.owner_id);
+  const enfant = m.some(x => x.member_id === moi && x.owner_id !== moi);
+  const enfants = m.filter(x => x.member_id !== x.owner_id);
+  const appel = async (body: Record<string, unknown>) => {
+    setBusy(true); setMsg("");
+    const { error } = await supabase.functions.invoke("compte-enfant", { body });
+    if (!error) { window.location.reload(); return; }
+    const d = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    setMsg(d?.error ?? "Service indisponible. Réessayez."); setBusy(false);
   };
-  const invitePossible = !m.some(x => x.member_id === moi && x.owner_id !== moi) && m.length < 2;
-  const champ = "w-full rounded-xl border border-line bg-transparent px-3 py-2";
-  const bouton = "pill rounded-xl px-4 py-2";
+  const champ = (k: keyof typeof vide, label: string, type = "text") => (
+    <label className="block text-sm">{label}
+      <input className="w-full rounded-xl border border-line bg-transparent px-3 py-2" type={type} required autoComplete={type === "password" ? "new-password" : "off"}
+        minLength={type === "password" ? 8 : undefined} maxLength={type === "text" ? 30 : undefined} value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} />
+    </label>
+  );
+  if (enfant) return <div className="rounded-2xl border border-line p-4">Compte enfant rattaché à {parent?.prenom}.</div>;
   return (
-    <div className="rounded-2xl border border-line p-4 space-y-3 text-left">
-      <h3 className="font-semibold">Caisse partagée</h3>
-      {m.length > 1 && <p>Membres : {m.map(x => x.prenom).join(" et ")}</p>}
-      {m.length < 2 && <input className={champ} placeholder="Votre prénom" maxLength={30} value={prenom} onChange={e => setPrenom(e.target.value)} />}
-      {invitePossible && <button type="button" className={bouton} disabled={!prenom.trim()} onClick={() => appel("create_invite", { p_prenom: prenom.trim() })}>Inviter mon partenaire</button>}
-      {invite && <p>Code à transmettre (valable 24 h) : <b className="select-all">{invite}</b></p>}
-      {m.length < 2 && <div className="flex gap-2">
-        <input className={champ} placeholder="Code reçu" value={code} onChange={e => setCode(e.target.value)} />
-        <button type="button" className={bouton} disabled={!prenom.trim() || !code.trim()} onClick={() => appel("join_caisse", { p_code: code, p_prenom: prenom.trim() })}>Rejoindre</button>
-      </div>}
-      {m.length > 1 && <button type="button" className={bouton} onClick={() => confirm("Arrêter le partage ? Les données restent chez le créateur de la caisse.") && appel("leave_caisse")}>Quitter le partage</button>}
+    <form className="rounded-2xl border border-line p-4 space-y-3" onSubmit={e => { e.preventDefault(); appel(f); }}>
+      <h3 className="font-semibold">Comptes enfants</h3>
+      {enfants.map(x => (
+        <div key={x.member_id} className="flex justify-between items-center">
+          <span>{x.prenom}</span>
+          <button type="button" className="pill rounded-xl px-3 py-1.5 text-sm" disabled={busy}
+            onClick={() => confirm(`Retirer le compte de ${x.prenom} ?`) && appel({ action: "supprimer", id: x.member_id })}>Retirer</button>
+        </div>
+      ))}
+      {!parent && champ("parent", "Votre prénom")}
+      {champ("prenom", "Prénom de l’enfant")}
+      {champ("email", "E-mail du compte", "email")}
+      {champ("password", "Mot de passe (8 caractères minimum)", "password")}
+      <button className="pill rounded-xl px-4 py-2" disabled={busy}>{busy ? "Patientez…" : "Créer un compte enfant"}</button>
       {msg && <p role="alert" className="text-sm text-neg">{msg}</p>}
-    </div>
+    </form>
   );
 }
