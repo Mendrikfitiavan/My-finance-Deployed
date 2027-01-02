@@ -1,3 +1,4 @@
+import { T } from "./Icons";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
@@ -49,6 +50,8 @@ const readCache = (): { at: string; d: Data } | null => { try { const r = localS
 const isNetErr = (e: { code?: string; message?: string } | null) => !!e && !e.code && /fetch|network|failed|load|timeout|offline/i.test(e.message ?? "");
 const newId = () => crypto.randomUUID ? crypto.randomUUID()
   : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3) | 8).toString(16); });
+
+import { useEnfant, CaseCommune, CaissePanel, NomParent, NomsComptes, Repartition, TxPour } from "./Caisse";
 
 async function addTx(acc: string, o: Record<string, unknown>) {
   const row = { id: newId(), account_id: acc, ...o } as QRow;
@@ -132,7 +135,7 @@ export default function App() {
     return () => { data.subscription.unsubscribe(); window.removeEventListener("online", back); };
   }, []);
   if (!ready) return <Splash />;
-  return <>{session && recovery ? <Login initial="reset" onDone={() => setRecovery(false)} /> : session ? <Home /> : <Login />}{toast && <div className="toast glass">{toast}</div>}</>;
+  return <>{session && recovery ? <Login initial="reset" onDone={() => setRecovery(false)} /> : session ? <Home /> : <Login />}{toast && <div className="toast glass"><T>{toast}</T></div>}</>;
 }
 
 const RECOVERY = location.hash.includes("type=recovery");
@@ -190,7 +193,7 @@ function Setup({ onDone }: { onDone: () => void }) {
   );
 }
 
-const TABS: [string, string, string][] = [["home", "Accueil", "🏠"], ["tx", "Transactions", "💸"], ["goals", "Projets", "🎯"], ["momo", "Portefeuilles", "👛"], ["data", "Data", "🗂️"]];
+const TABS: [string, string, string][] = [["home", "Accueil", "🏠"], ["tx", "Transactions", "💸"], ["goals", "Projets", "🎯"], ["momo", "Autre", "👛"], ["data", "Data", "🗂️"]];
 
 function Home() {
   const [d, setD] = useState<Data | null | undefined>(undefined);
@@ -223,7 +226,7 @@ function Home() {
     const [s, c, t, g, db, sb, bg, mm, pl, wl] = await Promise.all([
       supabase.from("v_summary").select("*").maybeSingle(),
       supabase.from("categories").select("id,name,kind,color,icon").eq("is_active", true).order("name"),
-      supabase.from("transactions").select("id,type,amount,date,description,debt_id,savings_goal_id,category_id,payment_method,comment,exclude_from_budget,momo_wallet,fee,categories(name,icon,color)")
+      supabase.from("transactions").select("id,type,amount,date,description,debt_id,savings_goal_id,category_id,payment_method,comment,exclude_from_budget,momo_wallet,fee,pour,author_id,categories(name,icon,color)")
         .order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1000),
       supabase.from("v_savings_goals").select("*").order("created_at"),
       supabase.from("v_debts").select("*").order("created_at", { ascending: false }),
@@ -270,32 +273,32 @@ function Home() {
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden md:flex flex-col w-64 shrink-0 p-5 gap-1 sticky top-0 h-screen glass border-r border-line" style={{ borderRadius: 0 }}>
-        <div className="flex items-center gap-3 mb-5"><div className="logo-orb sm">Ar</div><h1 className="text-lg font-bold tracking-[0.22em]">MY <span className="text-accent">FINANCE</span></h1></div>
+        <div className="flex items-center gap-3 mb-5"><div className="logo-orb sm">Ar</div><div><h1 className="text-lg font-bold tracking-[0.22em]">MY <span className="text-accent">FINANCE</span></h1><NomsComptes /></div></div>
         <div className="glass rounded-2xl p-3 mb-4"><div className="text-xs text-mute">Solde disponible</div><div className={`text-lg font-bold ${d.sum.balance < 0 ? "text-neg" : ""}`}><Count v={d.sum.balance} /></div><div className="text-xs text-mute mt-1">Patrimoine <b className="text-soft"><Count v={d.sum.net_worth} /></b></div></div>
         {TABS.map(([k, l, i]) => (
-          <button key={k} onClick={() => setTab(k)} className={`nav-item ${tab === k ? "nav-on" : ""}`}><span className="nav-ic">{i}</span> {l}</button>
+          <button key={k} onClick={() => setTab(k)} className={`nav-item ${tab === k ? "nav-on" : ""}`}><span className="nav-ic"><T>{i}</T></span> <T>{l}</T></button>
         ))}
-        <button className={`nav-item mt-auto ${tab === "account" ? "nav-on" : ""}`} onClick={() => go("account")}><span className="nav-ic">👤</span> Mon compte</button>
+        <button className={`nav-item mt-auto ${tab === "account" ? "nav-on" : ""}`} onClick={() => go("account")}><span className="nav-ic"><T>{"👤"}</T></span> Compte</button>
       </aside>
       <main className="flex-1 min-w-0 w-full max-w-5xl mx-auto p-4 md:p-8 pb-28 md:pb-8 space-y-4">
         <header className="md:hidden flex justify-between items-center">
-          <div className="flex items-center gap-2"><div className="logo-orb sm">Ar</div><h1 className="font-bold tracking-[0.2em]">MY <span className="text-accent">FINANCE</span></h1></div>
+          <div className="flex items-center gap-2"><div className="logo-orb sm">Ar</div><div><h1 className="font-bold tracking-[0.2em]">MY <span className="text-accent">FINANCE</span></h1><NomsComptes /></div></div>
           <div className="text-right leading-tight"><div className="text-[10px] text-mute uppercase tracking-wider">Solde</div><div className={`font-bold text-sm ${d.sum.balance < 0 ? "text-neg" : ""}`}><Count v={d.sum.balance} /></div></div>
-          <button className={btn2} aria-label="Mon compte" onClick={() => go("account")}>👤</button>
+          <button className={btn2} aria-label="Compte" onClick={() => go("account")}><T>{"👤"}</T></button>
         </header>
-        {(info.offline || info.pending > 0) && (
+        <T>{(info.offline || info.pending > 0) && (
           <div className="glass rounded-2xl px-4 py-3 text-sm flex items-center gap-3 border border-accent/40">
-            <span className="text-xl">{info.offline ? "📴" : "🔄"}</span>
+            <span className="text-xl"><T>{info.offline ? "📴" : "🔄"}</T></span>
             <div className="flex-1">
               {info.offline ? <>Mode hors ligne{info.at ? ` · données du ${new Date(info.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}</> : "Synchronisation en attente"}
               {info.pending > 0 && <div className={sub}>{info.pending} opération(s) en attente d’envoi</div>}
             </div>
             {!info.offline && <button className={btn2} onClick={() => load()}>Synchroniser</button>}
-          </div>)}
+          </div>)}</T>
         <div key={`${tab}-${sec}`} className="page space-y-4">
-          {tab === "account" && <Account />}
+          {tab === "account" && <Compte />}
           {tab === "home" && <Dashboard d={d} reload={load} go={go} quick={setQuick} />}
-          {tab === "tx" && <>
+          <T>{tab === "tx" && <>
             <Tabs sticky items={[["flow", "💸 Entrées / sorties"], ["subs", "🔁 Abonnements"], ["budgets", "📊 Budgets"], ["debts", "🤝 Dettes"], ["plan", "🔮 Prévisions"], ["cats", "🏷️ Catégories"]]} value={sec} onChange={setSec} />
             {sec === "flow" && <Transactions d={d} reload={load} />}
             {sec === "subs" && <Subs d={d} reload={load} />}
@@ -303,7 +306,7 @@ function Home() {
             {sec === "debts" && <Debts d={d} reload={load} />}
             {sec === "plan" && <Forecast d={d} reload={load} />}
             {sec === "cats" && <Categories d={d} reload={load} />}
-          </>}
+          </>}</T>
           {tab === "goals" && <Goals d={d} reload={load} />}
           {tab === "momo" && <MobileMoney d={d} reload={load} />}
           {tab === "data" && <DataTab d={d} reload={load} />}
@@ -311,7 +314,7 @@ function Home() {
       </main>
       <nav className="md:hidden fixed z-40 left-3 right-3 bottom-3 glass rounded-2xl grid grid-cols-5 px-1" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
         {TABS.map(([k, l, i]) => (
-          <button key={k} onClick={() => setTab(k)} className={`mnav ${tab === k ? "mnav-on" : ""}`}><span className="ic">{i}</span>{l}</button>
+          <button key={k} onClick={() => setTab(k)} className={`mnav ${tab === k ? "mnav-on" : ""}`}><span className="ic"><T>{i}</T></span><T>{l}</T></button>
         ))}
       </nav>
       <button className="fab" onClick={() => setQuick("expense")} aria-label="Nouvelle opération" title="Nouvelle opération (touche N)">＋</button>
@@ -346,11 +349,11 @@ function Dashboard({ d, go, quick }: P & { go: (t: string, s?: string) => void; 
     const dd = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13 + i));
     return txs.filter(t => t.date === dd && (t.type === "expense" || t.type === "savings_spend")).reduce((a, t) => a + Number(t.amount), 0);
   });
-  const mini = (l: string, v: number, c = "") => <div className={`${card} lift`}><div className={sub}>{l}</div><div className={`text-lg font-bold ${c}`}><Count v={v} /></div></div>;
+  const mini = (l: string, v: number, c = "") => <div className={`${card} lift`}><div className={sub}><T>{l}</T></div><div className={`text-lg font-bold ${c}`}><Count v={v} /></div></div>;
   return (
     <>
       <div>
-        <h2 className="text-2xl font-bold"><span className="grad-text">Bonjour</span> <span className="wave">👋</span></h2>
+        <h2 className="text-2xl font-bold"><span className="grad-text">Bonjour</span> <span className="wave"><T>{"👋"}</T></span></h2>
         <p className={`${sub} capitalize`}>{now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p>
       </div>
       <div className="hero rounded-3xl p-6 overflow-hidden">
@@ -402,12 +405,13 @@ function TxRow({ t, onDel, onEdit }: { t: Tx; onDel?: () => void; onEdit?: () =>
   return (
     <div className="flex items-center gap-3 py-2 px-2 -mx-2 rounded-xl border-t border-line first:border-0 hover:bg-white/5 transition-colors">
       <div className="min-w-0 flex-1">
-        <div className="truncate">{t.categories?.icon ? `${t.categories.icon} ` : ""}{t.description || t.categories?.name || TYPES[t.type][0]}</div>
+        <div className="truncate"><T>{t.categories?.icon ? `${t.categories.icon} ` : ""}</T>{t.description || t.categories?.name || TYPES[t.type][0]}</div>
         <div className={sub}>{t.date} · {TYPES[t.type][0]}{t.categories ? ` · ${t.categories.name}` : ""}{t.exclude_from_budget ? " · hors budget" : ""}{t.momo_wallet ? ` · ${WALLETS[t.momo_wallet]}` : ""}{Number(t.fee) > 0 ? ` · frais ${ar(t.fee)}` : ""}</div>
+        <TxPour t={t} modifiable={!!onEdit} />
       </div>
       <div className={`font-semibold whitespace-nowrap ${s > 0 ? "text-pos" : s < 0 ? "text-neg" : "text-soft"}`}>{s > 0 ? "+" : s < 0 ? "−" : ""}{ar(t.amount)}</div>
-      {onEdit && <button className="text-mute px-1" onClick={onEdit}>✏️</button>}
-      {onDel && <button className="text-mute px-1" onClick={onDel}>✕</button>}
+      <T>{onEdit && <button className="text-mute px-1" onClick={onEdit}><T>{"✏️"}</T></button>}</T>
+      <T>{onDel && <button className="text-mute px-1" onClick={onDel}><T>{"✕"}</T></button>}</T>
     </div>
   );
 }
@@ -459,11 +463,13 @@ function Transactions({ d, reload }: P) {
     if (!confirm("Supprimer cette transaction ?")) return;
     await supabase.from("transactions").delete().eq("id", t.id); reload();
   };
-  const list = d.txs.filter(t => (!ft || t.type === ft) && (!q || `${t.description ?? ""} ${t.categories?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())));
+  const [pf, setPf] = useState("");
+  const list = d.txs.filter(t => (!pf || (t.type === "expense" && ((t as { pour?: string | null }).pour || "commun") === pf)) && (!ft || t.type === ft) && (!q || `${t.description ?? ""} ${t.categories?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())));
 
   return (
     <>
       <h2 className="text-2xl font-bold">Transactions</h2>
+      <Repartition txs={d.txs} value={pf} onChange={setPf} />
       <form onSubmit={submit} className={`${card} grid grid-cols-2 md:grid-cols-4 gap-2`}>
         <select className={`${inp} col-span-2 md:col-span-1`} value={type} onChange={e => setType(e.target.value)}>
           <option value="expense">Dépense</option>
@@ -491,7 +497,7 @@ function Transactions({ d, reload }: P) {
             {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}
           </select>
         </div>
-        <Grouped list={list.slice(0, 100)} render={t => <TxRow key={t.id} t={t} onDel={() => del(t)} />} />
+        <Grouped list={list.slice(0, 100)} render={t => <TxRow key={t.id} t={t} />} />
         {!list.length && <p className={sub}>Aucune transaction.</p>}
       </div>
     </>
@@ -557,7 +563,7 @@ function GoalCard({ g, d, reload }: { g: Goal } & P) {
     <div className={card}>
       <div role="button" className="cursor-pointer" onClick={() => setOpen(!open)}>
         <div className="flex justify-between items-center gap-2">
-          <div className="font-semibold">{g.name} {pct >= 100 && "🎉"}</div>
+          <div className="font-semibold">{g.name} <T>{pct >= 100 && "🎉"}</T></div>
           <span className="text-mute text-sm">{open ? "▲" : "▼"}</span>
         </div>
         {!open && <>
@@ -565,7 +571,7 @@ function GoalCard({ g, d, reload }: { g: Goal } & P) {
           <div className="flex justify-between text-sm"><b>{ar(g.saved)}</b><span className={sub}>sur {ar(g.target_amount)} · {Math.round(pct)} %</span></div>
         </>}
       </div>
-      {open && (
+      <T>{open && (
         <div className="mt-3 pt-3 border-t border-line grid md:grid-cols-2 gap-5 md:gap-8 items-center">
           <div className="space-y-3">
           <div className="flex items-center gap-5">
@@ -573,11 +579,11 @@ function GoalCard({ g, d, reload }: { g: Goal } & P) {
             <div className="min-w-0 space-y-1">
               <div className="text-2xl font-bold"><Count v={Number(g.saved)} /></div>
               <div className={sub}>sur {ar(g.target_amount)}</div>
-              <div className="text-sm">{pct >= 100 ? "🎉 Objectif atteint !" : <>Reste <b>{ar(Number(g.target_amount) - Number(g.saved))}</b></>}</div>
+              <div className="text-sm"><T>{pct >= 100 ? "🎉 Objectif atteint !" : <>Reste <b>{ar(Number(g.target_amount) - Number(g.saved))}</b></>}</T></div>
               <div className={sub}>{g.deadline ? `Avant le ${g.deadline}` : "Sans date limite"}</div>
             </div>
           </div>
-          {Number(g.auto_value) > 0 && <button className="text-xs text-soft" onClick={async () => { await supabase.from("savings_goals").update({ auto_deposit: !g.auto_deposit }).eq("id", g.id); reload(); }}>🔁 Auto à chaque salaire : {g.auto_mode === "percent" ? `${g.auto_value} %` : ar(g.auto_value)} · {g.auto_deposit ? "activé" : "désactivé"}</button>}
+          <T>{Number(g.auto_value) > 0 && <button className="text-xs text-soft" onClick={async () => { await supabase.from("savings_goals").update({ auto_deposit: !g.auto_deposit }).eq("id", g.id); reload(); }}><T>{"🔁 Auto à chaque salaire : "}</T>{g.auto_mode === "percent" ? `${g.auto_value} %` : ar(g.auto_value)} · {g.auto_deposit ? "activé" : "désactivé"}</button>}</T>
           </div>
           <div className="space-y-3">
           <div className="flex gap-2">
@@ -587,10 +593,10 @@ function GoalCard({ g, d, reload }: { g: Goal } & P) {
           </div>
           <div className="flex gap-2">
             <button className={`${btn2} flex-1`} onClick={() => setClosing(true)}>Clôturer le projet</button>
-            <button className={btn2} onClick={del}>🗑 Supprimer</button>
+            <button className={btn2} onClick={del}><T>{"🗑 Supprimer"}</T></button>
           </div>
           </div>
-        </div>)}
+        </div>)}</T>
       {closing && <CloseModal g={g} d={d} reload={reload} onClose={() => setClosing(false)} />}
     </div>
   );
@@ -659,9 +665,9 @@ function DebtCard({ x, d, reload }: { x: Debt } & P) {
   return (
     <div className={`${card} ${closed ? "opacity-60" : ""}`}>
       <div className="flex justify-between gap-2">
-        <div><div className="font-semibold">{x.person_name} {closed && "✅"}</div>
+        <div><div className="font-semibold">{x.person_name} <T>{closed && "✅"}</T></div>
           <div className={sub}>{x.due_date ? `Échéance : ${x.due_date}` : "Sans échéance"}</div></div>
-        <button className="text-mute" onClick={del}>✕</button>
+        <button className="text-mute" onClick={del}><T>{"✕"}</T></button>
       </div>
       <div className="h-2 bg-night rounded-full my-3 overflow-hidden"><div className="h-2 bg-soft bar-fill" style={{ width: `${pct}%` }} /></div>
       <div className="flex justify-between text-sm"><span>Reste : <b>{ar(x.remaining)}</b></span><span className={sub}>sur {ar(x.initial_amount)}</span></div>
@@ -693,7 +699,7 @@ function ModifTab({ d, reload }: P) {
   };
   return (
     <>
-      <p className={sub}>Modifiez (✏️) ou annulez (✕) vos opérations. Les soldes, projets et dettes sont recalculés automatiquement.</p>
+      <p className={sub}><T>{"Modifiez (✏️) ou annulez (✕) vos opérations. Les soldes, projets et dettes sont recalculés automatiquement."}</T></p>
       <div className={`${card} grid grid-cols-2 md:grid-cols-4 gap-2`}>
         <input className={`${inp} col-span-2 md:col-span-1`} placeholder="Rechercher…" value={q} onChange={e => setQ(e.target.value)} />
         <select className={`${inp} col-span-2 md:col-span-1`} value={ft} onChange={e => setFt(e.target.value)}>
@@ -746,7 +752,7 @@ function EditModal({ t, d, reload, onClose }: { t: Tx; onClose: () => void } & P
       <form onSubmit={save} onClick={e => e.stopPropagation()} className={`${card} w-full max-w-md rounded-b-none md:rounded-b-2xl space-y-3 max-h-[90vh] overflow-y-auto`}>
         <div className="flex justify-between items-center">
           <h3 className="font-semibold">Modifier : {TYPES[t.type][0]}</h3>
-          <button type="button" className="text-mute" onClick={onClose}>✕</button>
+          <button type="button" className="text-mute" onClick={onClose}><T>{"✕"}</T></button>
         </div>
         <label className={sub}>Montant (Ar)<input className={inp} type="number" min="1" step="any" value={amount} onChange={e => setAmount(e.target.value)} required /></label>
         <label className={sub}>Date<input className={inp} type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
@@ -784,7 +790,7 @@ function Alerts({ d }: { d: Data }) {
   if (!over.length && !due.length) return null;
   return (
     <div className={`${card} space-y-1 border border-amber-500/30`}>
-      <h3 className="font-semibold">⚠️ À surveiller</h3>
+      <h3 className="font-semibold"><T>{"⚠️ À surveiller"}</T></h3>
       {over.map(r => <div key={r.id} className="text-sm">Budget <b>{r.name}</b> : {Math.round(r.pct)} % utilisé ({ar(r.spent)} / {ar(r.limit)})</div>)}
       {due.map(s => <div key={s.id} className="text-sm">Abonnement <b>{s.name}</b> à payer le {s.next_due} ({ar(s.amount)})</div>)}
     </div>
@@ -843,15 +849,15 @@ function Subs({ d, reload }: P) {
         <div key={s.id} className={`${card} ${s.status === "paused" ? "opacity-60" : ""}`}>
           <div className="flex justify-between gap-2">
             <div><div className="font-semibold">{s.name}</div><div className={sub}>{FREQ[s.frequency]}</div></div>
-            <div className="font-semibold">{ar(s.amount)} <button className="text-mute ml-1" onClick={() => edit(s)}>✏️</button></div>
+            <div className="font-semibold">{ar(s.amount)} <button className="text-mute ml-1" onClick={() => edit(s)}><T>{"✏️"}</T></button></div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
             <span className={s.next_due <= today() && !s.auto_pay ? "text-amber-400" : sub}>Échéance : {s.next_due}</span>
-            <button className="px-2 rounded bg-night" onClick={() => upd(s.id, { auto_pay: !s.auto_pay })}>{s.auto_pay ? "🔁 Auto" : "✋ Manuel"}</button>
+            <button className="px-2 rounded bg-night" onClick={() => upd(s.id, { auto_pay: !s.auto_pay })}><T>{s.auto_pay ? "🔁 Auto" : "✋ Manuel"}</T></button>
             <div className="ml-auto flex items-center gap-2">
               {!s.auto_pay && s.status === "active" && <button className={btn} onClick={() => pay(s)}>Payer</button>}
               <button className={btn2} onClick={() => upd(s.id, { status: s.status === "active" ? "paused" : "active" })}>{s.status === "active" ? "Pause" : "Reprendre"}</button>
-              <button className="text-mute" onClick={() => del(s)}>✕</button>
+              <button className="text-mute" onClick={() => del(s)}><T>{"✕"}</T></button>
             </div>
           </div>
         </div>))}
@@ -874,7 +880,7 @@ function BudgetRow({ label, spent, limit, txs, onSave }: { label: string; spent:
           <div className="flex justify-between text-sm"><span className={pct >= 100 ? "text-neg" : "text-mute"}>{ar(spent)} / {ar(limit)}</span><span className={sub}>{Math.round(pct)} %</span></div>
         </> : <div className={`${sub} mt-1`}>Dépensé : {ar(spent)} · aucun budget défini</div>}
       </div>
-      {open && (
+      <T>{open && (
         <div className="mt-3 pt-3 border-t border-line space-y-3">
           {limit ? <div className={`text-sm ${pct >= 100 ? "text-neg" : "text-mute"}`}>{pct >= 100 ? `Dépassé de ${ar(spent - limit)}` : `Reste ${ar(limit - spent)}`}</div> : null}
           <div>
@@ -887,8 +893,8 @@ function BudgetRow({ label, spent, limit, txs, onSave }: { label: string; spent:
             <input className={inp} type="number" min="1" step="any" placeholder="Budget mensuel (Ar)" value={v} onChange={e => setV(e.target.value)} />
             <button className={btn} onClick={() => onSave(Number(v) || 0)}>{limit ? "Modifier" : "Définir"}</button>
           </div>
-          {limit ? <button className={`${btn2} w-full`} onClick={() => { if (confirm(`Supprimer le budget « ${label} » ?`)) { setV(""); onSave(0); } }}>🗑 Supprimer le budget</button> : null}
-        </div>)}
+          <T>{limit ? <button className={`${btn2} w-full`} onClick={() => { if (confirm(`Supprimer le budget « ${label} » ?`)) { setV(""); onSave(0); } }}><T>{"🗑 Supprimer le budget"}</T></button> : null}</T>
+        </div>)}</T>
     </div>
   );
 }
@@ -954,9 +960,9 @@ function Budgets({ d, reload }: P) {
     <>
       <h2 className="text-2xl font-bold">Budgets</h2>
       <div className="flex items-center justify-between gap-2">
-        <button className={btn2} onClick={() => setMonth(shift(month, -1))}>◀</button>
+        <button className={btn2} onClick={() => setMonth(shift(month, -1))}><T>{"◀"}</T></button>
         <b className="capitalize">{new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</b>
-        <button className={btn2} disabled={month >= today().slice(0, 7)} onClick={() => setMonth(shift(month, 1))}>▶</button>
+        <button className={btn2} disabled={month >= today().slice(0, 7)} onClick={() => setMonth(shift(month, 1))}><T>{"▶"}</T></button>
       </div>
       <p className={sub}>Limites valables chaque mois (alertes à 75 %, 90 % et 100 %). Touchez un budget pour voir son historique, le modifier ou le supprimer.</p>
       <form onSubmit={create} className={`${card} grid grid-cols-2 gap-2`}>
@@ -991,7 +997,7 @@ function CloseModal({ g, d, reload, onClose }: { g: Goal; onClose: () => void } 
   return createPortal(
     <div className="fixed inset-0 z-50 backdrop-blur-sm bg-black/60 flex items-end md:items-center justify-center md:p-4" onClick={onClose}>
       <form onSubmit={go} onClick={e => e.stopPropagation()} className={`${card} w-full max-w-md rounded-b-none md:rounded-b-2xl space-y-3 max-h-[90vh] overflow-y-auto`}>
-        <div className="flex justify-between items-center"><h3 className="font-semibold">Clôturer « {g.name} »</h3><button type="button" className="text-mute" onClick={onClose}>✕</button></div>
+        <div className="flex justify-between items-center"><h3 className="font-semibold">Clôturer « {g.name} »</h3><button type="button" className="text-mute" onClick={onClose}><T>{"✕"}</T></button></div>
         {saved > 0 ? <>
           <p className={sub}>Ce projet contient <b className="text-fg">{ar(saved)}</b>. Que faire de cet argent ?</p>
           <label className="flex gap-2 items-start text-sm"><input type="radio" checked={mode === "return"} onChange={() => setMode("return")} className="mt-1" />
@@ -1054,30 +1060,31 @@ function ClosedGoalCard({ g, d, reload }: { g: Goal } & P) {
     <div className={`${card} opacity-90`}>
       <div role="button" className="cursor-pointer" onClick={() => setOpen(!open)}>
         <div className="flex justify-between items-center gap-2">
-          <div className="font-semibold">{g.name} ✅</div>
+          <div className="font-semibold">{g.name}<T>{" ✅"}</T></div>
           <span className="text-mute text-sm">{open ? "▲" : "▼"}</span>
         </div>
         <div className="h-3 bg-night rounded-full my-3 overflow-hidden"><div className="h-3 bg-steel bar-fill" style={{ width: `${pct}%` }} /></div>
         <div className="flex justify-between text-sm"><b>{ar(deposited)}</b><span className={sub}>versés sur {ar(g.target_amount)} · {Math.round(pct)} %</span></div>
       </div>
-      {open && (
+      <T>{open && (
         <div className="mt-3 pt-3 border-t border-line space-y-2 text-sm">
           <div className={sub}>Clôturé le : <b className="text-fg">{closing?.date ?? "—"}</b></div>
           <div className={sub}>Issue : <b className="text-fg">{spent ? "argent utilisé (projet réalisé)" : closing ? "argent remis dans le solde" : "projet vide"}</b></div>
           <div className={sub}>{g.deadline ? `Date limite : ${g.deadline}` : "Sans date limite"}</div>
-          <button className={`${btn2} w-full mt-2`} onClick={reopen}>↩ Rouvrir le projet</button>
-        </div>)}
+          <button className={`${btn2} w-full mt-2`} onClick={reopen}><T>{"↩ Rouvrir le projet"}</T></button>
+        </div>)}</T>
     </div>
   );
 }
 
 function DataTab(p: P) {
+  const enfant = useEnfant();
   const [sec, setSec] = useState("dash");
   return (
     <>
       <h2 className="text-2xl font-bold">Data</h2>
-      <Tabs sticky items={[["dash", "📈 Dashboard"], ["edit", "✏️ Modification"], ["set", "⚙️ Paramètres"]]} value={sec} onChange={setSec} />
-      {sec === "dash" ? <DataDash {...p} /> : sec === "edit" ? <ModifTab {...p} /> : <Settings {...p} />}
+      <Tabs sticky items={([["dash", "📈 Dashboard"], ["edit", "✏️ Modification"], ["set", "⚙️ Paramètres"]] as [string, string][]).filter(([k]) => !enfant || k !== "edit") as never} value={sec} onChange={setSec} />
+      {sec === "dash" ? <DataDash {...p} /> : sec === "edit" && !enfant ? <ModifTab {...p} /> : <Settings {...p} />}
     </>
   );
 }
@@ -1143,8 +1150,8 @@ function DataDash({ d }: P) {
   const cmax = Math.max(1, ...cats.flatMap(c => [c.v, c.p]));
   const curL = mode === "week" ? "Cette semaine" : "Ce mois";
   const prevL = mode === "week" ? "Semaine précédente" : start(1).toLocaleDateString("fr-FR", { month: "long" });
-  const kpi = (l: string, v: string, extra: React.ReactNode, c = "") => <div className={card}><div className={sub}>{l}</div><div className={`text-lg font-bold ${c}`}>{v}</div><div className="text-xs mt-1">{extra}</div></div>;
-  const legend = (items: [string, string][]) => <div className="flex flex-wrap gap-3 text-xs text-mute mb-2">{items.map(([c, l]) => <span key={l}><span style={{ color: c }}>●</span> {l}</span>)}</div>;
+  const kpi = (l: string, v: string, extra: React.ReactNode, c = "") => <div className={card}><div className={sub}><T>{l}</T></div><div className={`text-lg font-bold ${c}`}>{v}</div><div className="text-xs mt-1">{extra}</div></div>;
+  const legend = (items: [string, string][]) => <div className="flex flex-wrap gap-3 text-xs text-mute mb-2">{items.map(([c, l]) => <span key={l}><span style={{ color: c }}>●</span> <T>{l}</T></span>)}</div>;
 
   return (
     <>
@@ -1204,10 +1211,10 @@ function WalletModal({ x, onClose, onDone }: { x: Wallet; onClose: () => void; o
   return createPortal(
     <div className="fixed inset-0 z-50 backdrop-blur-sm bg-black/60 flex items-end md:items-center justify-center md:p-4" onClick={onClose}>
       <form onSubmit={save} onClick={e => e.stopPropagation()} className={`${card} sheet w-full max-w-md rounded-b-none md:rounded-b-2xl space-y-4 max-h-[92vh] overflow-y-auto`}>
-        <div className="flex justify-between items-center"><h3 className="font-semibold">Modifier le portefeuille</h3><button type="button" className="text-mute" onClick={onClose}>✕</button></div>
+        <div className="flex justify-between items-center"><h3 className="font-semibold">Modifier le portefeuille</h3><button type="button" className="text-mute" onClick={onClose}><T>{"✕"}</T></button></div>
         <input className={inp} value={name} onChange={e => setName(e.target.value)} required />
         <select className={inp} value={kind} onChange={e => setKind(e.target.value)}>{Object.entries(WKINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <div className="flex flex-wrap gap-1.5">{WEMOJI.map(i => <button type="button" key={i} onClick={() => setIcon(icon === i ? "" : i)} className={`w-9 h-9 rounded-xl text-lg ${icon === i ? "pill-on" : "pill"}`}>{i}</button>)}</div>
+        <div className="flex flex-wrap gap-1.5">{WEMOJI.map(i => <button type="button" key={i} onClick={() => setIcon(icon === i ? "" : i)} className={`w-9 h-9 rounded-xl text-lg ${icon === i ? "pill-on" : "pill"}`}><T>{i}</T></button>)}</div>
         <div className="flex gap-2"><button type="button" className={`${btn2} flex-1`} onClick={onClose}>Annuler</button><button className={`${btn} flex-1`}>Enregistrer</button></div>
       </form>
     </div>
@@ -1269,17 +1276,17 @@ function MobileMoney({ d, reload }: P) {
       <h2 className="text-2xl font-bold">Portefeuilles</h2>
       {active.length > 0 ? <>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {active.map(x => (
+          <T>{active.map(x => (
             <button key={x.id} type="button" onClick={() => setW(x.id)} className={`${card} text-left border ${wid === x.id ? "border-accent" : "border-transparent"}`}>
-              <div className={sub}>{x.icon || "👛"} {x.name}</div>
+              <div className={sub}><T>{x.icon || "👛"}</T> {x.name}</div>
               <div className="text-lg font-bold">{ar(bal(x.id))}</div>
               <div className="text-[11px] text-mute">{WKINDS[x.kind]}</div>
-            </button>))}
+            </button>))}</T>
         </div>
         <p className={sub}>Total des portefeuilles : <b className="text-fg">{ar(total)}</b> (compté dans votre patrimoine, pas dans le solde disponible)</p>
         <p className={sub}>Frais de retrait payés : <b className="text-fg">{ar(feeMonth)}</b> ce mois · {ar(feeAll)} au total</p>
         <form onSubmit={submit} className={`${card} grid grid-cols-2 gap-2`}>
-          <select className={inp} value={wid} onChange={e => setW(e.target.value)}>{active.map(x => <option key={x.id} value={x.id}>{x.icon || "👛"} {x.name}</option>)}</select>
+          <select className={inp} value={wid} onChange={e => setW(e.target.value)}><T>{active.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</T></select>
           <select className={inp} value={op} onChange={e => setOp(e.target.value)}><option value="add">Ajouter de l’argent (dépôt gratuit)</option><option value="out">Retirer de l’argent</option></select>
           <input className={inp} type="number" min="1" step="any" placeholder="Montant (Ar)" value={amount} onChange={e => setAmount(e.target.value)} required />
           <input className={inp} type="date" value={date} onChange={e => setDate(e.target.value)} required />
@@ -1289,38 +1296,38 @@ function MobileMoney({ d, reload }: P) {
           {a > 0 && <p className="col-span-2 text-sm text-mute">{effect}</p>}
           <button className={`${btn} col-span-2`}>{op === "out" ? "Retirer" : "Ajouter"}</button>
         </form>
-      </> : <div className={card}><p>👛 Vous n’avez pas encore de portefeuille. Ajoutez le premier ci-dessous (Mobile Money, banque, espèces…).</p></div>}
+      </> : <div className={card}><p><T>{"👛 Vous n’avez pas encore de portefeuille. Ajoutez le premier ci-dessous (Mobile Money, banque, espèces…)."}</T></p></div>}
       <div className={card}>
         <h3 className="font-semibold mb-2">Historique</h3>
-        {list.slice(0, 100).map(t => {
+        <T>{list.slice(0, 100).map(t => {
           const out = t.type === "momo_withdrawal"; const tf = Number(t.fee || 0);
           return (
             <div key={t.id} className="flex items-center gap-3 py-2 px-2 -mx-2 rounded-xl border-t border-line first:border-0 hover:bg-white/5 transition-colors">
               <div className="min-w-0 flex-1">
-                <div className="truncate">{WICON[t.momo_wallet ?? ""] ?? "👛"} {wname(t.momo_wallet ?? "")} · {t.description || (out ? "Retrait" : "Ajout")}</div>
+                <div className="truncate"><T>{WICON[t.momo_wallet ?? ""] ?? "👛"}</T> {wname(t.momo_wallet ?? "")} · {t.description || (out ? "Retrait" : "Ajout")}</div>
                 <div className={sub}>{t.date} · {out ? `retiré vers le solde (+${ar(t.amount)})${tf > 0 ? ` · frais ${ar(tf)}` : ""}` : t.type === "momo_deposit" ? "ajouté depuis le cash" : "ajouté sans toucher au cash"}</div>
               </div>
               <div className={`font-semibold whitespace-nowrap ${out ? "text-neg" : "text-pos"}`}>{out ? "−" : "+"}{ar(Number(t.amount) + (out ? tf : 0))}</div>
-              <button className="text-mute px-1" onClick={() => del(t)}>✕</button>
+              <button className="text-mute px-1" onClick={() => del(t)}><T>{"✕"}</T></button>
             </div>);
-        })}
+        })}</T>
         {!list.length && <p className={sub}>Aucune opération pour le moment.</p>}
       </div>
       <div className={`${card} space-y-3`}>
         <h3 className="font-semibold">Mes portefeuilles</h3>
-        {d.wallets.map(x => (
+        <T>{d.wallets.map(x => (
           <div key={x.id} className={`flex items-center gap-3 py-2 px-2 -mx-2 rounded-xl border-t border-line first:border-0 ${x.is_active ? "" : "opacity-60"}`}>
-            <span className="text-2xl">{x.icon || "👛"}</span>
+            <span className="text-2xl"><T>{x.icon || "👛"}</T></span>
             <div className="min-w-0 flex-1"><div className="truncate">{x.name}{x.is_active ? "" : " (archivé)"}</div><div className={sub}>{WKINDS[x.kind]} · {ar(bal(x.id))}</div></div>
-            <button className="text-mute px-1" title="Modifier" onClick={() => setEd(x)}>✏️</button>
-            <button className="text-mute px-1" title={x.is_active ? "Archiver" : "Réactiver"} onClick={() => toggle(x)}>{x.is_active ? "⏸" : "▶"}</button>
-            <button className="text-mute px-1" title="Supprimer" onClick={() => delWallet(x)}>🗑</button>
-          </div>))}
+            <button className="text-mute px-1" title="Modifier" onClick={() => setEd(x)}><T>{"✏️"}</T></button>
+            <button className="text-mute px-1" title={x.is_active ? "Archiver" : "Réactiver"} onClick={() => toggle(x)}><T>{x.is_active ? "⏸" : "▶"}</T></button>
+            <button className="text-mute px-1" title="Supprimer" onClick={() => delWallet(x)}><T>{"🗑"}</T></button>
+          </div>))}</T>
         <form onSubmit={addWallet} className="grid grid-cols-2 gap-2 pt-3 border-t border-line">
           <input className={inp} placeholder="Nom (ex. Airtel Money, BOA, Espèces)" value={wn} onChange={e => setWn(e.target.value)} required />
           <select className={inp} value={wk} onChange={e => setWk(e.target.value)}>{Object.entries(WKINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <div className="col-span-2 flex flex-wrap gap-1.5">{WEMOJI.map(i => <button type="button" key={i} onClick={() => setWi(wi === i ? "" : i)} className={`w-9 h-9 rounded-xl text-lg ${wi === i ? "pill-on" : "pill"}`}>{i}</button>)}</div>
-          <button className={`${btn} col-span-2`}>{wi || "👛"} Ajouter le portefeuille</button>
+          <div className="col-span-2 flex flex-wrap gap-1.5">{WEMOJI.map(i => <button type="button" key={i} onClick={() => setWi(wi === i ? "" : i)} className={`w-9 h-9 rounded-xl text-lg ${wi === i ? "pill-on" : "pill"}`}><T>{i}</T></button>)}</div>
+          <button className={`${btn} col-span-2`}><T>{wi || "👛"}</T> Ajouter le portefeuille</button>
         </form>
       </div>
       {ed && <WalletModal x={ed} onClose={() => setEd(null)} onDone={reload} />}
@@ -1437,10 +1444,10 @@ function Forecast({ d, reload }: P) {
     }
   };
   const drop = async (p: Planned) => { if (confirm("Supprimer cette prévision ?")) { await supabase.from("planned_transactions").update({ status: "cancelled" }).eq("id", p.id); reload(); } };
-  const kpi = (l: string, v: number, c = "") => <div className={`${card} lift`}><div className={sub}>{l}</div><div className={`text-lg font-bold ${c}`}><Count v={v} /></div></div>;
+  const kpi = (l: string, v: number, c = "") => <div className={`${card} lift`}><div className={sub}><T>{l}</T></div><div className={`text-lg font-bold ${c}`}><Count v={v} /></div></div>;
   return (
     <>
-      <h2 className="text-2xl font-bold">Prévisions 🔮</h2>
+      <h2 className="text-2xl font-bold"><T>{"Prévisions 🔮"}</T></h2>
       <p className={sub}>Simulation de votre solde à partir de vos revenus et dépenses prévus et de vos abonnements. Ce ne sont <b className="text-fg">pas des opérations réelles</b> : elles n’affectent pas votre solde tant que vous ne les réalisez pas.</p>
       <Tabs items={[["30", "30 jours"], ["60", "60 jours"], ["90", "90 jours"]]} value={String(H)} onChange={k => setH(Number(k))} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -1449,7 +1456,7 @@ function Forecast({ d, reload }: P) {
         {kpi("Entrées prévues", totIn, "text-pos")}
         {kpi("Sorties prévues", totOut, "text-neg")}
       </div>
-      {min < 0 && <div className={`${card} border border-neg/40`}>⚠️ Votre solde pourrait devenir <b className="text-neg">négatif</b> (minimum {ar(min)}) autour du <b>{minDate}</b>.</div>}
+      {min < 0 && <div className={`${card} border border-neg/40`}><T>{"⚠️ Votre solde pourrait devenir "}</T><b className="text-neg">négatif</b> (minimum {ar(min)}) autour du <b>{minDate}</b>.</div>}
       <div className={card}>
         <h3 className="font-semibold mb-1">Solde prévisionnel ({H} jours)</h3>
         <div className="flex flex-wrap gap-3 text-xs text-mute mb-2"><span><span style={{ color: COL.acc }}>- - -</span> Solde prévu</span><span><span className="text-neg">- - -</span> Zéro</span></div>
@@ -1474,15 +1481,15 @@ function Forecast({ d, reload }: P) {
       </form>
       <div className={card}>
         <h3 className="font-semibold mb-2">À venir ({evs.length})</h3>
-        {evs.slice(0, 60).map((e, i) => (
+        <T>{evs.slice(0, 60).map((e, i) => (
           <div key={i} className="flex items-center gap-3 py-2 px-2 -mx-2 rounded-xl border-t border-line first:border-0 hover:bg-white/5 transition-colors">
             <div className="min-w-0 flex-1">
               <div className="truncate">{e.label}</div>
-              <div className={sub}>{e.date} · {e.sub ? "🔁 Abonnement" : "🔮 Prévu"}</div>
+              <div className={sub}>{e.date} · <T>{e.sub ? "🔁 Abonnement" : "🔮 Prévu"}</T></div>
             </div>
             <div className={`font-semibold whitespace-nowrap ${e.kind === "in" ? "text-pos" : "text-neg"}`}>{e.kind === "in" ? "+" : "−"}{ar(e.amount)}</div>
-            {e.plan && <><button className={btn2} onClick={() => realize(e.plan!)}>✓ Réaliser</button><button className="text-mute px-1" onClick={() => drop(e.plan!)}>✕</button></>}
-          </div>))}
+            <T>{e.plan && <><button className={btn2} onClick={() => realize(e.plan!)}><T>{"✓ Réaliser"}</T></button><button className="text-mute px-1" onClick={() => drop(e.plan!)}><T>{"✕"}</T></button></>}</T>
+          </div>))}</T>
         {!evs.length && <p className={sub}>Rien de prévu sur cette période. Ajoutez une prévision ci-dessus.</p>}
       </div>
     </>
@@ -1507,6 +1514,21 @@ function saveFile(name: string, content: string, mime: string) {
 const toCsv = (rows: (string | number | null | undefined)[][]) =>
   "\ufeff" + rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
 
+function Compte() {
+  const [o, setO] = useState<"moi" | "enfants">("moi");
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl font-bold">Compte</h2>
+      <div className="flex gap-2" role="tablist">
+        {([["moi", "Mon compte"], ["enfants", "Compte enfant"]] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={o === k} onClick={() => setO(k)} className={`rounded-full px-4 py-2 text-sm ${o === k ? "pill-on" : "pill"}`}>{l}</button>
+        ))}
+      </div>
+      {o === "moi" ? <><NomParent /><Account /></> : <CaissePanel />}
+    </div>
+  );
+}
+
 function Account() {
   const [email, setEmail] = useState(""); const [next, setNext] = useState("");
   const [cur, setCur] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
@@ -1526,7 +1548,7 @@ function Account() {
     <>
       <div className={card}><h3 className="font-semibold mb-1">Mon compte</h3><p className={sub}>Connecté : <b className="text-fg">{email || "…"}</b></p></div>
       <div className={card}><label className={sub}>Mot de passe actuel (requis pour toute modification)<input className={inp} type="password" autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} /></label></div>
-      {msg && <p role="status" className="text-sm text-accent">{msg}</p>}
+      {msg && <p role="status" className="text-sm text-accent"><T>{msg}</T></p>}
       <form onSubmit={changeEmail} className={`${card} space-y-3`}><h3 className="font-semibold">Adresse e-mail</h3>
         <input className={inp} type="email" placeholder="Nouvelle adresse e-mail" required value={next} onChange={e => setNext(e.target.value)} />
         <button className={btn} disabled={busy || !cur}>Modifier l’adresse e-mail</button></form>
@@ -1534,7 +1556,7 @@ function Account() {
         <input className={inp} type="password" autoComplete="new-password" placeholder="Nouveau mot de passe (8 caractères minimum)" minLength={8} required value={pw} onChange={e => setPw(e.target.value)} />
         <input className={inp} type="password" autoComplete="new-password" placeholder="Confirmer le nouveau mot de passe" minLength={8} required value={pw2} onChange={e => setPw2(e.target.value)} />
         <button className={btn} disabled={busy || !cur}>Modifier le mot de passe</button></form>
-      <button className={`${btn2} w-full`} onClick={() => doSignOut()}>⏻ Se déconnecter</button>
+      <button className={`${btn2} w-full`} onClick={() => doSignOut()}><T>{"⏻ Se déconnecter"}</T></button>
     </>
   );
 }
@@ -1562,7 +1584,7 @@ function Settings({ d }: P) {
   const row = (k: string, label: string, hint: string, fn: () => void) => (
     <div className="flex items-center gap-3 py-2 border-t border-line first:border-0">
       <div className="min-w-0 flex-1"><div>{label}</div><div className={sub}>{hint}</div></div>
-      <button className={btn2} disabled={busy === k} onClick={fn}>{busy === k ? "…" : "⬇ CSV"}</button>
+      <button className={btn2} disabled={busy === k} onClick={fn}><T>{busy === k ? "…" : "⬇ CSV"}</T></button>
     </div>);
   return (
     <>
@@ -1585,7 +1607,7 @@ function Settings({ d }: P) {
       <div className={card}>
         <h3 className="font-semibold mb-1">Sauvegarde complète</h3>
         <p className={sub}>Un fichier JSON avec toutes vos données (transactions, projets, dettes, budgets, abonnements, prévisions). Gardez-le en lieu sûr.</p>
-        <button className={`${btn} mt-3`} disabled={busy === "bk"} onClick={backup}>{busy === "bk" ? "Préparation…" : "⬇ Télécharger la sauvegarde"}</button>
+        <button className={`${btn} mt-3`} disabled={busy === "bk"} onClick={backup}><T>{busy === "bk" ? "Préparation…" : "⬇ Télécharger la sauvegarde"}</T></button>
       </div>
     </>
   );
@@ -1607,7 +1629,7 @@ function Tabs({ items, value, onChange, sticky }: { items: [string, string][]; v
     <div className={`tabs-wrap glass rounded-2xl p-1 overflow-x-auto ${sticky ? "sticky top-2 z-30" : ""}`}>
       <div className="relative flex w-max min-w-full gap-1">
         <span className="tab-ind" style={{ left: box.left, width: box.width }} />
-        {items.map(([k, l]) => <button key={k} ref={el => { refs.current[k] = el; }} onClick={() => onChange(k)} className={`tab-btn ${value === k ? "tab-on" : ""}`}>{l}</button>)}
+        {items.map(([k, l]) => <button key={k} ref={el => { refs.current[k] = el; }} onClick={() => onChange(k)} className={`tab-btn ${value === k ? "tab-on" : ""}`}><T>{l}</T></button>)}
       </div>
     </div>
   );
@@ -1649,29 +1671,30 @@ function Ring({ pct, size = 76 }: { pct: number; size?: number }) {
 
 function QuickAdd({ d, reload, onClose, init }: P & { onClose: () => void; init: string }) {
   const [type, setType] = useState(init); const [amount, setAmount] = useState(""); const [date, setDate] = useState(today());
-  const [cat, setCat] = useState(""); const [desc, setDesc] = useState("");
+  const [cat, setCat] = useState(""); const [desc, setDesc] = useState(""); const [commune, setCommune] = useState(false);
   const list = d.cats.filter(c => c.kind === type && !d.subs.some(x => x.category_id === c.id));
   const cid = cat || list[0]?.id;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!(Number(amount) > 0)) return;
-    if (await addTx(d.sum.account_id, { type, amount: Number(amount), date, description: desc || null, category_id: cid })) { reload(); onClose(); }
+    if (await addTx(d.sum.account_id, { type, amount: Number(amount), date, description: desc || null, category_id: cid, ...(type === "expense" && commune ? { pour: null } : {}) })) { reload(); onClose(); }
   };
   return createPortal(
     <div className="fixed inset-0 z-50 backdrop-blur-sm bg-black/60 flex items-end md:items-center justify-center md:p-4" onClick={onClose}>
       <form onSubmit={submit} onClick={e => e.stopPropagation()} className={`${card} sheet w-full max-w-md rounded-b-none md:rounded-b-2xl space-y-4 max-h-[92vh] overflow-y-auto`}>
-        <div className="flex justify-between items-center"><h3 className="font-semibold">Nouvelle opération</h3><button type="button" className="text-mute" onClick={onClose}>✕</button></div>
+        <div className="flex justify-between items-center"><h3 className="font-semibold">Nouvelle opération</h3><button type="button" className="text-mute" onClick={onClose}><T>{"✕"}</T></button></div>
         <div className="grid grid-cols-2 gap-2">
           {([["expense", "− Dépense"], ["income", "+ Revenu"]] as const).map(([k, l]) => (
-            <button type="button" key={k} onClick={() => { setType(k); setCat(""); }} className={`rounded-xl py-3 font-semibold ${type === k ? (k === "expense" ? "bg-neg text-night" : "bg-pos text-night") : "pill"}`}>{l}</button>))}
+            <button type="button" key={k} onClick={() => { setType(k); setCat(""); }} className={`rounded-xl py-3 font-semibold ${type === k ? (k === "expense" ? "bg-neg text-night" : "bg-pos text-night") : "pill"}`}><T>{l}</T></button>))}
         </div>
         <div className="relative">
           <input autoFocus inputMode="decimal" className={`${inp} text-3xl font-bold text-center py-4`} type="number" min="1" step="any" placeholder="0" value={amount} onChange={e => setAmount(e.target.value)} required />
           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-mute">Ar</span>
         </div>
         <div className="flex gap-2 overflow-x-auto">{[1000, 5000, 10000, 50000].map(n => <button type="button" key={n} className="pill rounded-full px-3 py-1.5 text-sm whitespace-nowrap" onClick={() => setAmount(String((Number(amount) || 0) + n))}>+{new Intl.NumberFormat("fr-FR").format(n).replace(/[\u202f\u00a0]/g, " ")}</button>)}</div>
+        {type === "expense" && <CaseCommune value={commune} onChange={setCommune} />}
         <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-          {list.map(c => <button type="button" key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-3 py-1.5 text-sm ${cid === c.id ? "pill-on" : "pill"}`}>{c.icon ? `${c.icon} ` : ""}{c.name}</button>)}
+          <T>{list.map(c => <button type="button" key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-3 py-1.5 text-sm ${cid === c.id ? "pill-on" : "pill"}`}><T>{c.icon ? `${c.icon} ` : ""}</T>{c.name}</button>)}</T>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <input className={inp} type="date" value={date} onChange={e => setDate(e.target.value)} required />
@@ -1695,7 +1718,7 @@ function Picker({ icon, color, setIcon, setColor }: { icon: string; color: strin
           style={{ background: c, outline: color === c ? "2px solid #F6E9D2" : "none", outlineOffset: 2 }} />)}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {ICONS.map(i => <button type="button" key={i} onClick={() => setIcon(icon === i ? "" : i)} className={`w-9 h-9 rounded-xl text-lg ${icon === i ? "pill-on" : "pill"}`}>{i}</button>)}
+        {ICONS.map(i => <button type="button" key={i} onClick={() => setIcon(icon === i ? "" : i)} className={`w-9 h-9 rounded-xl text-lg ${icon === i ? "pill-on" : "pill"}`}><T>{i}</T></button>)}
       </div>
     </div>
   );
@@ -1712,7 +1735,7 @@ function CatModal({ c, onClose, onDone }: { c: FullCat; onClose: () => void; onD
   return createPortal(
     <div className="fixed inset-0 z-50 backdrop-blur-sm bg-black/60 flex items-end md:items-center justify-center md:p-4" onClick={onClose}>
       <form onSubmit={save} onClick={e => e.stopPropagation()} className={`${card} sheet w-full max-w-md rounded-b-none md:rounded-b-2xl space-y-4 max-h-[92vh] overflow-y-auto`}>
-        <div className="flex justify-between items-center"><h3 className="font-semibold">Modifier la catégorie</h3><button type="button" className="text-mute" onClick={onClose}>✕</button></div>
+        <div className="flex justify-between items-center"><h3 className="font-semibold">Modifier la catégorie</h3><button type="button" className="text-mute" onClick={onClose}><T>{"✕"}</T></button></div>
         <label className={sub}>Nom<input className={inp} value={name} onChange={e => setName(e.target.value)} disabled={c.name === "Salaire"} required />
           {c.name === "Salaire" && <span className="text-xs">« Salaire » ne peut pas être renommée : les dépôts automatiques des projets en dépendent.</span>}</label>
         <Picker icon={icon} color={color} setIcon={setIcon} setColor={setColor} />
@@ -1774,19 +1797,19 @@ function Categories({ d, reload }: P) {
           <input className={inp} placeholder="Nom (ex. Cadeaux)" value={name} onChange={e => setName(e.target.value)} required />
         </div>
         <Picker icon={icon} color={color} setIcon={setIcon} setColor={setColor} />
-        <button className={`${btn} w-full`}>{icon || "🏷️"} Ajouter la catégorie</button>
+        <button className={`${btn} w-full`}><T>{icon || "🏷️"}</T> Ajouter la catégorie</button>
       </form>
       <Tabs items={[["expense", `Dépenses (${n(c => c.is_active && c.kind === "expense")})`], ["income", `Revenus (${n(c => c.is_active && c.kind === "income")})`], ["off", `Désactivées (${n(c => !c.is_active)})`]]} value={flt} onChange={setFlt} />
       <div className={card}>
         {err && <p className="text-neg text-sm mb-2">Connexion requise pour gérer les catégories.</p>}
-        {list.map(c => (
+        <T>{list.map(c => (
           <div key={c.id} className="flex items-center gap-3 py-2 px-2 -mx-2 rounded-xl border-t border-line first:border-0 hover:bg-white/5 transition-colors">
-            <span className="w-9 h-9 rounded-full grid place-items-center text-lg shrink-0" style={{ background: `${c.color}33`, boxShadow: `inset 0 0 0 2px ${c.color}` }}>{c.icon || "🏷️"}</span>
+            <span className="w-9 h-9 rounded-full grid place-items-center text-lg shrink-0" style={{ background: `${c.color}33`, boxShadow: `inset 0 0 0 2px ${c.color}` }}><T>{c.icon || "🏷️"}</T></span>
             <div className="min-w-0 flex-1"><div className="truncate">{c.name}</div><div className={sub}>{count(c.id)} opération(s){flt === "off" ? ` · ${c.kind === "income" ? "revenu" : "dépense"}` : ""}</div></div>
-            <button className="text-mute px-1" title="Modifier" onClick={() => setEd(c)}>✏️</button>
-            <button className="text-mute px-1" title={c.is_active ? "Désactiver" : "Réactiver"} onClick={() => toggle(c)}>{c.is_active ? "⏸" : "▶"}</button>
-            <button className="text-mute px-1" title="Supprimer" onClick={() => del(c)}>🗑</button>
-          </div>))}
+            <button className="text-mute px-1" title="Modifier" onClick={() => setEd(c)}><T>{"✏️"}</T></button>
+            <button className="text-mute px-1" title={c.is_active ? "Désactiver" : "Réactiver"} onClick={() => toggle(c)}><T>{c.is_active ? "⏸" : "▶"}</T></button>
+            <button className="text-mute px-1" title="Supprimer" onClick={() => del(c)}><T>{"🗑"}</T></button>
+          </div>))}</T>
         {!list.length && <p className={sub}>{flt === "off" ? "Aucune catégorie désactivée." : "Aucune catégorie."}</p>}
       </div>
       {ed && <CatModal c={ed} onClose={() => setEd(null)} onDone={refresh} />}
@@ -1817,12 +1840,12 @@ function WeekLines({ d }: { d: Data }) {
   return (
     <div className={card}>
       <div className="flex items-center justify-between gap-2 mb-3">
-        <button className={btn2} onClick={() => setOff(off + 1)} aria-label="Semaine précédente">◀</button>
+        <button className={btn2} onClick={() => setOff(off + 1)} aria-label="Semaine précédente"><T>{"◀"}</T></button>
         <div className="text-center">
           <b>Du {fmt(mon)} au {fmt(sun, true)}</b>
           <div className="text-xs text-mute">{off === 0 ? "Semaine en cours" : off === 1 ? "Semaine précédente" : `Il y a ${off} semaines`}</div>
         </div>
-        <button className={btn2} disabled={off === 0} onClick={() => setOff(off - 1)} aria-label="Semaine suivante">▶</button>
+        <button className={btn2} disabled={off === 0} onClick={() => setOff(off - 1)} aria-label="Semaine suivante"><T>{"▶"}</T></button>
       </div>
       <h3 className="font-semibold mb-1">Dépenses par jour</h3>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-mute mb-2">
