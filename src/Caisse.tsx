@@ -65,6 +65,7 @@ export function CaissePanel() {
   const [moi, setMoi] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const vide = { parent: "", prenom: "", email: "", password: "" };
   const [f, setF] = useState(vide);
+  const [edit, setEdit] = useState<{ id: string; prenom: string; email: string; password: string } | null>(null);
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setMoi(data.user?.id ?? "")); }, []);
   if (!moi) return null;
   const parent = m.find(x => x.member_id === x.owner_id);
@@ -89,16 +90,30 @@ export function CaissePanel() {
       <h3 className="font-semibold">Comptes enfants</h3>
       {enfants.map(x => (
         <div key={x.member_id} className="flex justify-between items-center">
-          <span>{x.prenom}</span>
+          <span className="flex-1">{x.prenom}</span>
+          <button type="button" className="pill rounded-xl px-3 py-1.5 text-sm mr-2" onClick={() => setEdit({ id: x.member_id, prenom: x.prenom, email: "", password: "" })}>Modifier</button>
           <button type="button" className="pill rounded-xl px-3 py-1.5 text-sm" disabled={busy}
             onClick={() => confirm(`Retirer le compte de ${x.prenom} ?`) && appel({ action: "supprimer", id: x.member_id })}>Retirer</button>
         </div>
       ))}
+      {edit && (
+        <div className="space-y-2 border border-line rounded-xl p-3">
+          {([["prenom", "Prénom", "text"], ["email", "Nouvel e-mail (facultatif)", "email"], ["password", "Nouveau mot de passe (facultatif)", "password"]] as const).map(([k, l, t]) => (
+            <label key={k} className="block text-sm">{l}
+              <input className="w-full rounded-xl border border-line bg-transparent px-3 py-2" type={t} autoComplete="new-password" value={edit[k]} onChange={e => setEdit({ ...edit, [k]: e.target.value })} />
+            </label>
+          ))}
+          <button type="button" className="pill rounded-xl px-4 py-2 mr-2" disabled={busy} onClick={() => appel({ action: "modifier", ...edit })}>Enregistrer</button>
+          <button type="button" className="pill rounded-xl px-4 py-2" onClick={() => setEdit(null)}>Annuler</button>
+        </div>
+      )}
+      {enfants.length >= 3 ? <p className="text-sm text-mute">Maximum de 3 comptes enfants atteint.</p> : <>
       {!parent && champ("parent", "Votre prénom")}
       {champ("prenom", "Prénom de l’enfant")}
       {champ("email", "E-mail du compte", "email")}
       {champ("password", "Mot de passe (8 caractères minimum)", "password")}
       <button className="pill rounded-xl px-4 py-2" disabled={busy}>{busy ? "Patientez…" : "Créer un compte enfant"}</button>
+      </>}
       {msg && <p role="alert" className="text-sm text-neg">{msg}</p>}
     </form>
   );

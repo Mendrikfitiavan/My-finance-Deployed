@@ -36,13 +36,29 @@ Deno.serve(async req => {
     return error ? rep({ error: error.message }, 400) : rep({ ok: true });
   }
 
+  if (b.action === "modifier") {
+    const nom = String(b.prenom ?? "").trim(), mail = String(b.email ?? "").trim(), mdp = String(b.password ?? "");
+    if (!nom || nom.length > 30 || (mdp && mdp.length < 8)) return rep({ error: "Prénom requis ; mot de passe de 8 caractères minimum." }, 400);
+    const { data: m } = await admin.from("caisse_members").select("member_id")
+      .eq("member_id", b.id).eq("owner_id", user.id).neq("member_id", user.id).maybeSingle();
+    if (!m) return rep({ error: "Compte introuvable." }, 404);
+    if (mail || mdp) {
+      const { data: c } = await admin.auth.admin.getUserById(b.id);
+      if (c.user?.app_metadata.enfant_de !== user.id) return rep({ error: "Seul le prénom de ce compte peut être modifié." }, 403);
+      const { error } = await admin.auth.admin.updateUserById(b.id, { ...(mail ? { email: mail, email_confirm: true } : {}), ...(mdp ? { password: mdp } : {}) });
+      if (error) return rep({ error: error.message }, 400);
+    }
+    const { error } = await admin.from("caisse_members").update({ prenom: nom }).eq("member_id", b.id);
+    return error ? rep({ error: error.message }, 400) : rep({ ok: true });
+  }
+
   const prenom = String(b.prenom ?? "").trim(), parent = String(b.parent ?? "").trim();
   const email = String(b.email ?? "").trim(), password = String(b.password ?? "");
   if (!prenom || prenom.length > 30 || parent.length > 30 || !email || password.length < 8)
     return rep({ error: "Prénom, e-mail et mot de passe (8 caractères minimum) requis." }, 400);
   const { count } = await admin.from("caisse_members").select("*", { count: "exact", head: true })
     .eq("owner_id", user.id).neq("member_id", user.id);
-  if ((count ?? 0) >= 5) return rep({ error: "Maximum 5 comptes enfants." }, 400);
+  if ((count ?? 0) >= 3) return rep({ error: "Maximum 3 comptes enfants." }, 400);
 
   if (!moi) {
     if (!parent) return rep({ error: "Indiquez votre prénom." }, 400);
