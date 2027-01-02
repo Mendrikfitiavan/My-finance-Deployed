@@ -128,3 +128,30 @@ export function NomsComptes() {
   if (!noms.length) return null;
   return <div className="text-sm italic text-soft" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>{noms.join(" · ")}</div>;
 }
+
+export function NomParent() {
+  const [moi, setMoi] = useState(""); const [nom, setNom] = useState(""); const [msg, setMsg] = useState("");
+  const [visible, setVisible] = useState(false); const [busy, setBusy] = useState(false);
+  useEffect(() => { (async () => {
+    const { data } = await supabase.auth.getUser();
+    const u = data.user; if (!u || u.app_metadata.enfant_de) return;
+    const m = await lire(), ligne = m.find(x => x.member_id === u.id);
+    if (ligne && ligne.owner_id !== u.id) return;
+    setMoi(u.id); setNom(ligne?.prenom ?? ""); setVisible(true);
+  })(); }, []);
+  if (!visible || !moi) return null;
+  const enregistrer = async (e: { preventDefault(): void }) => {
+    e.preventDefault(); setBusy(true);
+    const { error } = await supabase.rpc("set_nom_parent", { p_nom: nom.trim() });
+    setBusy(false); cache = null; setMsg(error ? "Enregistrement impossible. Réessayez." : "Nom enregistré.");
+  };
+  return (
+    <form className="rounded-2xl border border-line p-4 space-y-2" onSubmit={enregistrer}>
+      <label className="block text-sm">Nom du compte mère
+        <input className="w-full rounded-xl border border-line bg-transparent px-3 py-2" required maxLength={30} value={nom} onChange={e => { setNom(e.target.value); setMsg(""); }} />
+      </label>
+      <button className="pill rounded-xl px-4 py-2" disabled={busy || !nom.trim()}>Enregistrer</button>
+      {msg && <p role="status" className="text-sm text-mute">{msg}</p>}
+    </form>
+  );
+}

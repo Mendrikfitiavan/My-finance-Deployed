@@ -51,7 +51,7 @@ const isNetErr = (e: { code?: string; message?: string } | null) => !!e && !e.co
 const newId = () => crypto.randomUUID ? crypto.randomUUID()
   : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3) | 8).toString(16); });
 
-import { CaissePanel, NomsComptes, PourSelect, Repartition, TxPour } from "./Caisse";
+import { CaissePanel, NomParent, NomsComptes, PourSelect, Repartition, TxPour } from "./Caisse";
 
 async function addTx(acc: string, o: Record<string, unknown>) {
   const row = { id: newId(), account_id: acc, ...o } as QRow;
@@ -1523,7 +1523,7 @@ function Compte() {
           <button key={k} role="tab" aria-selected={o === k} onClick={() => setO(k)} className={`rounded-full px-4 py-2 text-sm ${o === k ? "pill-on" : "pill"}`}>{l}</button>
         ))}
       </div>
-      {o === "moi" ? <Account /> : <CaissePanel />}
+      {o === "moi" ? <><NomParent /><Account /></> : <CaissePanel />}
     </div>
   );
 }
