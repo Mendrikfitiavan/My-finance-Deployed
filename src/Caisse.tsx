@@ -155,3 +155,13 @@ export function NomParent() {
     </form>
   );
 }
+
+export function CaseCommune({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  if (useMembres().length < 2) return null;
+  return (
+    <label className="flex items-center gap-2 text-sm py-1 cursor-pointer">
+      <input type="checkbox" className="h-5 w-5" checked={value} onChange={e => onChange(e.target.checked)} />
+      Dépense commune
+    </label>
+  );
+}

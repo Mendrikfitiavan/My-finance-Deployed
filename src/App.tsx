@@ -51,7 +51,7 @@ const isNetErr = (e: { code?: string; message?: string } | null) => !!e && !e.co
 const newId = () => crypto.randomUUID ? crypto.randomUUID()
   : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3) | 8).toString(16); });
 
-import { CaissePanel, NomParent, NomsComptes, PourSelect, Repartition, TxPour } from "./Caisse";
+import { CaseCommune, CaissePanel, NomParent, NomsComptes, Repartition, TxPour } from "./Caisse";
 
 async function addTx(acc: string, o: Record<string, unknown>) {
   const row = { id: newId(), account_id: acc, ...o } as QRow;
@@ -1670,13 +1670,13 @@ function Ring({ pct, size = 76 }: { pct: number; size?: number }) {
 
 function QuickAdd({ d, reload, onClose, init }: P & { onClose: () => void; init: string }) {
   const [type, setType] = useState(init); const [amount, setAmount] = useState(""); const [date, setDate] = useState(today());
-  const [cat, setCat] = useState(""); const [desc, setDesc] = useState(""); const [pour, setPour] = useState("");
+  const [cat, setCat] = useState(""); const [desc, setDesc] = useState(""); const [commune, setCommune] = useState(false);
   const list = d.cats.filter(c => c.kind === type && !d.subs.some(x => x.category_id === c.id));
   const cid = cat || list[0]?.id;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!(Number(amount) > 0)) return;
-    if (await addTx(d.sum.account_id, { type, amount: Number(amount), date, description: desc || null, category_id: cid, ...(type === "expense" && pour ? { pour } : {}) })) { reload(); onClose(); }
+    if (await addTx(d.sum.account_id, { type, amount: Number(amount), date, description: desc || null, category_id: cid, ...(type === "expense" && commune ? { pour: null } : {}) })) { reload(); onClose(); }
   };
   return createPortal(
     <div className="fixed inset-0 z-50 backdrop-blur-sm bg-black/60 flex items-end md:items-center justify-center md:p-4" onClick={onClose}>
@@ -1691,6 +1691,7 @@ function QuickAdd({ d, reload, onClose, init }: P & { onClose: () => void; init:
           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-mute">Ar</span>
         </div>
         <div className="flex gap-2 overflow-x-auto">{[1000, 5000, 10000, 50000].map(n => <button type="button" key={n} className="pill rounded-full px-3 py-1.5 text-sm whitespace-nowrap" onClick={() => setAmount(String((Number(amount) || 0) + n))}>+{new Intl.NumberFormat("fr-FR").format(n).replace(/[\u202f\u00a0]/g, " ")}</button>)}</div>
+        {type === "expense" && <CaseCommune value={commune} onChange={setCommune} />}
         <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
           <T>{list.map(c => <button type="button" key={c.id} onClick={() => setCat(c.id)} className={`rounded-full px-3 py-1.5 text-sm ${cid === c.id ? "pill-on" : "pill"}`}><T>{c.icon ? `${c.icon} ` : ""}</T>{c.name}</button>)}</T>
         </div>
@@ -1698,7 +1699,6 @@ function QuickAdd({ d, reload, onClose, init }: P & { onClose: () => void; init:
           <input className={inp} type="date" value={date} onChange={e => setDate(e.target.value)} required />
           <input className={inp} placeholder="Description" value={desc} onChange={e => setDesc(e.target.value)} />
         </div>
-        {type === "expense" && <PourSelect value={pour} onChange={setPour} />}
         <button className={`${btn} w-full py-3`}>Enregistrer</button>
       </form>
     </div>
