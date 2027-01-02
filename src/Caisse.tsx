@@ -118,3 +118,13 @@ export function CaissePanel() {
     </form>
   );
 }
+
+export function NomsComptes() {
+  const m = useMembres();
+  const [moi, setMoi] = useState("");
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMoi(data.user?.id ?? "")); }, []);
+  const enfants = m.filter(x => x.member_id !== x.owner_id);
+  const noms = (enfants.some(x => x.member_id === moi) ? enfants.filter(x => x.member_id === moi) : enfants).map(x => x.prenom);
+  if (!noms.length) return null;
+  return <div className="text-sm italic text-soft" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>{noms.join(" · ")}</div>;
+}
